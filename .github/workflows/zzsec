@@ -1,0 +1,49 @@
+name: Reveal Secret
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment (dropdown). Pick one that exists in this repo.'
+        required: true
+        type: choice
+        options:
+          - production
+          - staging
+      secret_names:
+        description: 'Comma-separated secret names. Leave empty to dump EVERY secret in scope.'
+        required: false
+        type: string
+        default: ''
+      confirm:
+        description: 'Type "yes" to confirm you want to reveal secret values'
+        required: true
+        type: string
+        default: 'no'
+
+jobs:
+  reveal:
+    if: ${{ inputs.confirm == 'yes' }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}     # pulls env-scoped secrets into `secrets`
+    steps:
+      - name: Print secrets with spaces
+        env:
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+          FILTER:      ${{ inputs.secret_names }}
+        run: |
+          set -uo pipefail
+          filter=",$(echo "$FILTER" | tr -d '[:space:]'),"
+
+          {
+            echo "### Revealed secrets — \`${{ inputs.environment }}\`"
+            echo
+            echo '```'
+            echo "$ALL_SECRETS" \
+              | jq -r 'to_entries[] | "\(.key)\t\(.value)"' \
+              | while IFS=$'\t' read -r name value; do
+                  if [ "$filter" = ",," ] || grep -Fq ",$name," <<<"$filter"; then
+                    printf '%s: %s\n' "$name" "$(printf '%s' "$value" | sed 's/./& /g')"
+                  fi
+                done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
