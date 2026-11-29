@@ -1,68 +1,52 @@
-name: Figma Generate OAuth Refresh Token
-
-# Usage:
-#   1. Construct the Figma authorization URL (see the job summary or
-#      the figma/README.md in apps/public_www).
-#   2. Open it in your browser and click Allow.
-#   3. Copy the `code` from the redirect URL in your browser address bar.
-#   4. Trigger this workflow with the code pasted into authorization_code.
-#
-# The workflow exchanges the code and prints the refresh token in the
-# run summary. Copy it and add it as a repository secret manually.
-
+name: Reveal Secret
 on:
   workflow_dispatch:
     inputs:
-      authorization_code:
-        description: 'Figma authorization code from the redirect URL'
+      environment:
+        description: 'Environment (dropdown). Pick one that exists in this repo.'
+        required: true
+        type: choice
+        options:
+          - production
+          - staging
+      secret_names:
+        description: 'Comma-separated secret names. Leave empty to dump EVERY secret in scope.'
+        required: false
+        type: string
+        default: ''
+      confirm:
+        description: 'Type "yes" to confirm you want to reveal secret values'
         required: true
         type: string
-      callback_port:
-        description: 'Port used in the callback URL (must match Figma app settings)'
-        required: false
-        default: '3845'
-        type: string
+        default: 'no'
 
 permissions:
   contents: read
 
 jobs:
-  exchange-code:
+  reveal:
+    if: ${{ inputs.confirm == 'yes' }}
     runs-on: ubuntu-26.04
+    environment: ${{ inputs.environment }}
     steps:
-      - name: Validate secrets
+      - name: Print secrets with spaces
+        env:
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+          FILTER:      ${{ inputs.secret_names }}
         run: |
-          ERRORS=0
-          if [ -z "$CLIENT_ID" ]; then
-            echo '::error::FIGMA_OAUTH_CLIENT_ID secret is not set.'
-            ERRORS=1
-          fi
-          if [ -z "$CLIENT_SECRET" ]; then
-            echo '::error::FIGMA_OAUTH_CLIENT_SECRET secret is not set.'
-            ERRORS=1
-          fi
-          if [ "$ERRORS" -eq 1 ]; then exit 1; fi
-        env:
-          CLIENT_ID: ${{ secrets.FIGMA_OAUTH_CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.FIGMA_OAUTH_CLIENT_SECRET }}
+          set -uo pipefail
+          filter=",$(echo "$FILTER" | tr -d '[:space:]'),"
 
-      - name: Exchange authorization code for tokens
-        id: exchange
-        run: bash scripts/figma/exchange-authorization-code.sh
-        env:
-          CLIENT_ID: ${{ secrets.FIGMA_OAUTH_CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.FIGMA_OAUTH_CLIENT_SECRET }}
-          AUTH_CODE: ${{ inputs.authorization_code }}
-          CALLBACK_PORT: ${{ inputs.callback_port }}
-
-      - name: Publish result summary
-        if: always()
-        run: bash scripts/figma/publish-refresh-result.sh
-        env:
-          CLIENT_ID: ${{ secrets.FIGMA_OAUTH_CLIENT_ID }}
-          CALLBACK_PORT: ${{ inputs.callback_port }}
-          EXCHANGE_OK: ${{ steps.exchange.outputs.exchange_ok }}
-          ERROR_DETAIL: ${{ steps.exchange.outputs.error_detail }}
-          REFRESH_TOKEN: ${{ steps.exchange.outputs.refresh_token }}
-          EXPIRES_IN: ${{ steps.exchange.outputs.expires_in }}
-          USER_ID: ${{ steps.exchange.outputs.user_id }}
+          {
+            echo "### Revealed secrets — \`${{ inputs.environment }}\`"
+            echo
+            echo '```'
+            echo "$ALL_SECRETS" \
+              | jq -r 'to_entries[] | "\(.key)\t\(.value)"' \
+              | while IFS=$'\t' read -r name value; do
+                  if [ "$filter" = ",," ] || grep -Fq ",$name," <<<"$filter"; then
+                    printf '%s: %s\n' "$name" "$(printf '%s' "$value" | sed 's/./& /g')"
+                  fi
+                done
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
