@@ -20,11 +20,14 @@ on:
         type: string
         default: 'no'
 
+permissions:
+  contents: read
+
 jobs:
   reveal:
     if: ${{ inputs.confirm == 'yes' }}
-    runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}     # pulls env-scoped secrets into `secrets`
+    runs-on: ubuntu-26.04
+    environment: ${{ inputs.environment }}
     steps:
       - name: Print secrets with spaces
         env:
