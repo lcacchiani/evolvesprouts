@@ -64,6 +64,8 @@ For the OIDC provider itself, add the same tags:
 
 ### Variables (non-secret)
 
+`AWS_REGION`, `CDK_BOOTSTRAP_QUALIFIER`, `CDK_PARAM_FILE`, and `APPLE_TEAM_ID` are organization variables.
+
 - `AWS_REGION`
 - `CDK_STACKS` (optional; `all stacks`, `backend`, `admin web`, or `public website`)
 - `CDK_BOOTSTRAP_QUALIFIER` (optional)
@@ -145,7 +147,7 @@ For the OIDC provider itself, add the same tags:
 
 ### Secrets
 
-- `AWS_ACCOUNT_ID` (repository secret. Workflows read `secrets.AWS_ACCOUNT_ID`. A variable of the same name is not read.)
+- `AWS_ACCOUNT_ID` (organization secret. Workflows read `secrets.AWS_ACCOUNT_ID`. A variable of the same name is not read.)
 - `CDK_PARAM_GOOGLE_CLIENT_SECRET`
 - `CDK_PARAM_PUBLIC_API_KEY_VALUE`
 - `CDK_PARAM_TURNSTILE_SECRET_KEY`
@@ -326,7 +328,7 @@ existing secrets when possible.
    - Use this value as `IOS_BUNDLE_ID` and `FIREBASE_IOS_BUNDLE_ID`
 2. Find your Team ID:
    - Apple Developer -> Membership -> Team ID
-   - Set GitHub Variable `APPLE_TEAM_ID`
+   - Set the organization variable `APPLE_TEAM_ID`
 3. (Optional) Use Fastlane Match for signing:
    - Create a private repo to store certificates/profiles
    - Set GitHub Secrets:
